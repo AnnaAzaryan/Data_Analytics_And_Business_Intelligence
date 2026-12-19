@@ -1,0 +1,2946 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ClassicModels Executive BI Dashboard</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <!-- Apache ECharts via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <!-- PapaParse via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+            colors: {
+              slateDark: '#0F172A',
+              slateMid: '#475569',
+              indigoAccent: '#4F46E5',
+              tealAccent: '#0D9488',
+              emeraldPos: '#059669',
+              amberWarn: '#D97706',
+              roseNeg: '#E11D48',
+            },
+          },
+        },
+      };
+    </script>
+
+    <style>
+      :root {
+        --bg-canvas: #f8fafc;
+        --bg-card: #ffffff;
+        --border-card: #e2e8f0;
+        --text-primary: #0f172a;
+        --text-secondary: #475569;
+      }
+      body {
+        background-color: var(--bg-canvas);
+        color: var(--text-primary);
+        font-family:
+          'Inter',
+          system-ui,
+          -apple-system,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .tabular-nums {
+        font-variant-numeric: tabular-nums;
+      }
+      .bi-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-card);
+        border-radius: 10px;
+        box-shadow:
+          0 1px 3px rgba(15, 23, 42, 0.04),
+          0 1px 2px rgba(15, 23, 42, 0.02);
+        transition:
+          box-shadow 0.2s ease,
+          border-color 0.2s ease;
+      }
+      .bi-card:hover {
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+      }
+      .nav-tab {
+        position: relative;
+        transition: all 0.15s ease;
+      }
+      .nav-tab.active {
+        color: #4f46e5;
+        background-color: #eef2ff;
+        font-weight: 600;
+      }
+      .chart-box {
+        width: 100%;
+        height: 320px;
+      }
+      .chart-box-lg {
+        width: 100%;
+        height: 380px;
+      }
+      /* Custom scrollbar for tables */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #f1f5f9;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 9999px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+      }
+      /* Drag overlay */
+      #drop-overlay {
+        display: none;
+        backdrop-filter: blur(4px);
+      }
+      #drop-overlay.active {
+        display: flex;
+      }
+      .view-section {
+        display: none;
+        animation: fadeIn 0.2s ease-in-out;
+      }
+      .view-section.active {
+        display: block;
+      }
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(4px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+    </style>
+  </head>
+  <body class="min-h-screen flex flex-col">
+    <!-- Full-screen Drag & Drop CSV Overlay -->
+    <div
+      id="drop-overlay"
+      class="fixed inset-0 z-50 bg-indigo-950/40 items-center justify-center p-6"
+    >
+      <div
+        class="bg-white border-2 border-dashed border-indigo-500 rounded-2xl p-10 text-center max-w-md w-full shadow-2xl"
+      >
+        <div
+          class="mx-auto w-14 h-14 rounded-full bg-indigo-50 flex items-center justify-center mb-4"
+        >
+          <svg
+            class="w-7 h-7 text-indigo-600"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+            />
+          </svg>
+        </div>
+        <h3 class="text-lg font-semibold text-slate-900">
+          Drop CSV to Analyze
+        </h3>
+        <p class="text-sm text-slate-500 mt-1">
+          Release
+          <span class="font-medium text-slate-700"
+            >classicmodels_order_product.csv</span
+          >
+          to dynamically compute all KPIs, charts, and insights.
+        </p>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div
+      id="toast"
+      class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-lg bg-slate-900 text-white text-sm shadow-xl border border-slate-700"
+    >
+      <span id="toast-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="toast-msg">Notification</span>
+    </div>
+
+    <!-- Sticky Top Header -->
+    <header
+      class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200"
+    >
+      <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div
+          class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 py-3.5"
+        >
+          <!-- Brand & Status -->
+          <div class="flex items-center gap-3">
+            <div
+              class="w-9 h-9 rounded-lg bg-slate-900 flex items-center justify-center shrink-0"
+            >
+              <svg
+                class="w-5 h-5 text-white"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"
+                />
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1
+                  class="text-base sm:text-lg font-bold tracking-tight text-slate-900"
+                >
+                  ClassicModels Executive BI Dashboard
+                </h1>
+                <span
+                  id="data-status-pill"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200"
+                >
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                  Summary Preview Data
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+                <span id="header-date-range" class="tabular-nums"
+                  >2003-01-06 to 2005-05-31</span
+                >
+                <span>•</span>
+                <span id="header-row-count" class="tabular-nums"
+                  >2,996 line items · 326 orders</span
+                >
+              </p>
+            </div>
+          </div>
+
+          <!-- Actions -->
+          <div class="flex items-center gap-2 flex-wrap">
+            <label
+              for="csv-file-input"
+              class="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm"
+            >
+              <svg
+                class="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+                />
+              </svg>
+              Upload CSV
+            </label>
+            <input
+              id="csv-file-input"
+              type="file"
+              accept=".csv,text/csv"
+              class="hidden"
+            />
+
+            <button
+              id="btn-reset-filters"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 transition"
+            >
+              <svg
+                class="w-3.5 h-3.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                />
+              </svg>
+              Reset Filters
+            </button>
+          </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav
+          class="flex items-center gap-1 overflow-x-auto pb-2.5 -mx-1 px-1"
+          aria-label="Dashboard Sections"
+        >
+          <button
+            data-tab="overview"
+            class="nav-tab active shrink-0 px-3 py-1.5 rounded-lg text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          >
+            Executive Overview
+          </button>
+          <button
+            data-tab="sales"
+            class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          >
+            Sales Performance
+          </button>
+          <button
+            data-tab="profitability"
+            class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          >
+            Profitability Analysis
+          </button>
+          <button
+            data-tab="products"
+            class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          >
+            Product Performance
+          </button>
+          <button
+            data-tab="customers"
+            class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          >
+            Customer Analysis
+          </button>
+          <button
+            data-tab="insights"
+            class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          >
+            Insights & Recommendations
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main
+      class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5"
+    >
+      <!-- Global Filter Bar -->
+      <section class="bi-card p-4">
+        <div
+          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end"
+        >
+          <!-- Quick Year Presets -->
+          <div class="lg:col-span-3">
+            <label
+              class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+              >Period Preset</label
+            >
+            <div
+              class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 w-full"
+            >
+              <button
+                type="button"
+                data-year="ALL"
+                class="preset-btn flex-1 py-1.5 text-xs font-medium rounded-md bg-white text-slate-900 shadow-sm"
+              >
+                All
+              </button>
+              <button
+                type="button"
+                data-year="2003"
+                class="preset-btn flex-1 py-1.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900"
+              >
+                2003
+              </button>
+              <button
+                type="button"
+                data-year="2004"
+                class="preset-btn flex-1 py-1.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900"
+              >
+                2004
+              </button>
+              <button
+                type="button"
+                data-year="2005"
+                class="preset-btn flex-1 py-1.5 text-xs font-medium rounded-md text-slate-600 hover:text-slate-900"
+              >
+                2005
+              </button>
+            </div>
+          </div>
+
+          <!-- Start & End Date -->
+          <div class="lg:col-span-3 grid grid-cols-2 gap-2">
+            <div>
+              <label
+                for="filter-start-date"
+                class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+                >Start Date</label
+              >
+              <input
+                id="filter-start-date"
+                type="date"
+                class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 tabular-nums"
+              />
+            </div>
+            <div>
+              <label
+                for="filter-end-date"
+                class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+                >End Date</label
+              >
+              <input
+                id="filter-end-date"
+                type="date"
+                class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 tabular-nums"
+              />
+            </div>
+          </div>
+
+          <!-- Office City -->
+          <div class="lg:col-span-2">
+            <label
+              for="filter-office"
+              class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+              >Office City</label
+            >
+            <select
+              id="filter-office"
+              class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+            >
+              <option value="ALL">All Offices (7)</option>
+            </select>
+          </div>
+
+          <!-- Country -->
+          <div class="lg:col-span-2">
+            <label
+              for="filter-country"
+              class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+              >Customer Country</label
+            >
+            <select
+              id="filter-country"
+              class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+            >
+              <option value="ALL">All Countries (22)</option>
+            </select>
+          </div>
+
+          <!-- Customer Search/Filter -->
+          <div class="lg:col-span-2">
+            <label
+              for="filter-customer"
+              class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+              >Customer</label
+            >
+            <select
+              id="filter-customer"
+              class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+            >
+              <option value="ALL">All Customers</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Active Filter Pills -->
+        <div
+          id="active-filters-bar"
+          class="hidden mt-3 pt-3 border-t border-slate-100 flex items-center gap-2 flex-wrap"
+        >
+          <span class="text-[11px] font-medium text-slate-500"
+            >Active filters:</span
+          >
+          <div
+            id="active-filter-pills"
+            class="flex items-center gap-1.5 flex-wrap"
+          ></div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 1: EXECUTIVE OVERVIEW                                -->
+      <!-- ========================================================= -->
+      <section id="view-overview" class="view-section active space-y-5">
+        <!-- 6 KPI Cards -->
+        <div
+          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4"
+        >
+          <!-- Total Revenue -->
+          <div class="bi-card p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500"
+                >Total Revenue</span
+              >
+              <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+            </div>
+            <div
+              id="kpi-revenue"
+              class="mt-2 text-2xl font-bold text-slate-900 tabular-nums"
+            >
+              $9.60M
+            </div>
+            <div class="mt-1.5 flex items-center gap-1.5 text-[11px]">
+              <span
+                id="kpi-revenue-sub"
+                class="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-medium tabular-nums"
+                >+36.1% '03→'04</span
+              >
+            </div>
+          </div>
+          <!-- Total Profit -->
+          <div class="bi-card p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500"
+                >Total Profit</span
+              >
+              <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+            </div>
+            <div
+              id="kpi-profit"
+              class="mt-2 text-2xl font-bold text-slate-900 tabular-nums"
+            >
+              $3.83M
+            </div>
+            <div class="mt-1.5 flex items-center gap-1.5 text-[11px]">
+              <span
+                id="kpi-profit-sub"
+                class="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded font-medium tabular-nums"
+                >Gross earnings</span
+              >
+            </div>
+          </div>
+          <!-- Total Cost -->
+          <div class="bi-card p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500">Total Cost</span>
+              <span class="w-2 h-2 rounded-full bg-rose-600"></span>
+            </div>
+            <div
+              id="kpi-cost"
+              class="mt-2 text-2xl font-bold text-slate-900 tabular-nums"
+            >
+              $5.78M
+            </div>
+            <div class="mt-1.5 flex items-center gap-1.5 text-[11px]">
+              <span
+                id="kpi-cost-sub"
+                class="text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded font-medium tabular-nums"
+                >60.16% of rev</span
+              >
+            </div>
+          </div>
+          <!-- Profit Margin -->
+          <div class="bi-card p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500"
+                >Profit Margin</span
+              >
+              <span class="w-2 h-2 rounded-full bg-teal-600"></span>
+            </div>
+            <div
+              id="kpi-margin"
+              class="mt-2 text-2xl font-bold text-slate-900 tabular-nums"
+            >
+              39.84%
+            </div>
+            <div class="mt-1.5 flex items-center gap-1.5 text-[11px]">
+              <span
+                id="kpi-margin-sub"
+                class="text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded font-medium tabular-nums"
+                >Target ≥ 40%</span
+              >
+            </div>
+          </div>
+          <!-- Total Orders -->
+          <div class="bi-card p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500"
+                >Total Orders</span
+              >
+              <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+            </div>
+            <div
+              id="kpi-orders"
+              class="mt-2 text-2xl font-bold text-slate-900 tabular-nums"
+            >
+              326
+            </div>
+            <div class="mt-1.5 flex items-center gap-1.5 text-[11px]">
+              <span
+                id="kpi-orders-sub"
+                class="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded font-medium tabular-nums"
+                >14 unshipped</span
+              >
+            </div>
+          </div>
+          <!-- Average Order Value -->
+          <div class="bi-card p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-500"
+                >Avg Order Value</span
+              >
+              <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+            </div>
+            <div
+              id="kpi-aov"
+              class="mt-2 text-2xl font-bold text-slate-900 tabular-nums"
+            >
+              $29,461
+            </div>
+            <div class="mt-1.5 flex items-center gap-1.5 text-[11px]">
+              <span
+                id="kpi-aov-sub"
+                class="text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded font-medium tabular-nums"
+                >2,996 line items</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Revenue, Cost & Margin Combo Chart -->
+          <div class="bi-card p-5 lg:col-span-8">
+            <div class="flex items-center justify-between mb-3 gap-2 flex-wrap">
+              <div>
+                <h2 class="text-sm font-semibold text-slate-900">
+                  Revenue, Cost &amp; Profit Margin Trend
+                </h2>
+                <p class="text-xs text-slate-500">
+                  Bar comparison of revenue vs. COGS with profit margin %
+                  overlay
+                </p>
+              </div>
+              <div
+                class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs"
+              >
+                <button
+                  type="button"
+                  id="combo-mode-year"
+                  class="px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm"
+                >
+                  Yearly
+                </button>
+                <button
+                  type="button"
+                  id="combo-mode-month"
+                  class="px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900"
+                >
+                  Monthly
+                </button>
+              </div>
+            </div>
+            <div id="chart-overview-combo" class="chart-box"></div>
+          </div>
+
+          <!-- Country Revenue Share -->
+          <div class="bi-card p-5 lg:col-span-4">
+            <div class="mb-3">
+              <h2 class="text-sm font-semibold text-slate-900">
+                Top Countries by Revenue
+              </h2>
+              <p class="text-xs text-slate-500">
+                Share of total revenue across top markets
+              </p>
+            </div>
+            <div id="chart-overview-country" class="chart-box"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 2: SALES PERFORMANCE                                 -->
+      <!-- ========================================================= -->
+      <section id="view-sales" class="view-section space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Area Trend Chart -->
+          <div class="bi-card p-5 lg:col-span-7">
+            <div class="mb-3">
+              <h2 class="text-sm font-semibold text-slate-900">
+                Revenue &amp; Profit Area Trend
+              </h2>
+              <p class="text-xs text-slate-500">
+                Cumulative performance trajectory across order dates
+              </p>
+            </div>
+            <div id="chart-sales-area" class="chart-box"></div>
+          </div>
+
+          <!-- Performance by Office City -->
+          <div class="bi-card p-5 lg:col-span-5">
+            <div class="mb-3">
+              <h2 class="text-sm font-semibold text-slate-900">
+                Performance by Office City
+              </h2>
+              <p class="text-xs text-slate-500">
+                Revenue &amp; profit contribution across 7 global offices
+              </p>
+            </div>
+            <div id="chart-sales-office" class="chart-box"></div>
+          </div>
+        </div>
+
+        <!-- Seasonality Heatmap -->
+        <div class="bi-card p-5">
+          <div class="mb-3">
+            <h2 class="text-sm font-semibold text-slate-900">
+              Seasonality Heatmap (Year × Month Revenue)
+            </h2>
+            <p class="text-xs text-slate-500">
+              Peak demand months stand out clearly in Q4 (October–November)
+            </p>
+          </div>
+          <div
+            id="chart-sales-heatmap"
+            class="chart-box"
+            style="height: 270px"
+          ></div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 3: PROFITABILITY ANALYSIS                            -->
+      <!-- ========================================================= -->
+      <section id="view-profitability" class="view-section space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Waterfall Chart -->
+          <div class="bi-card p-5 lg:col-span-5">
+            <div class="mb-3">
+              <h2 class="text-sm font-semibold text-slate-900">
+                Profitability Waterfall
+              </h2>
+              <p class="text-xs text-slate-500">
+                Bridge from Total Revenue to Gross Profit via COGS
+              </p>
+            </div>
+            <div id="chart-profit-waterfall" class="chart-box"></div>
+          </div>
+
+          <!-- Scatter Plot -->
+          <div class="bi-card p-5 lg:col-span-7">
+            <div class="mb-3">
+              <h2 class="text-sm font-semibold text-slate-900">
+                Revenue vs. Profit Margin % (Product Risk Matrix)
+              </h2>
+              <p class="text-xs text-slate-500">
+                Bubble size = Quantity ordered · Bottom-right highlights
+                high-revenue, low-margin risks
+              </p>
+            </div>
+            <div id="chart-profit-scatter" class="chart-box"></div>
+          </div>
+        </div>
+
+        <!-- Low-Margin Watchlist Table -->
+        <div class="bi-card overflow-hidden">
+          <div
+            class="p-5 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2"
+          >
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900">
+                Low-Margin Watchlist (Margin &lt; 25%)
+              </h2>
+              <p class="text-xs text-slate-500">
+                Products requiring pricing review or supplier cost renegotiation
+              </p>
+            </div>
+            <span
+              id="watchlist-count-pill"
+              class="text-xs font-medium px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 tabular-nums"
+              >5 flagged</span
+            >
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead
+                class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200"
+              >
+                <tr>
+                  <th class="px-5 py-3 font-semibold">Product Name</th>
+                  <th class="px-5 py-3 font-semibold text-right">Revenue</th>
+                  <th class="px-5 py-3 font-semibold text-right">Cost</th>
+                  <th class="px-5 py-3 font-semibold text-right">Profit</th>
+                  <th class="px-5 py-3 font-semibold text-right">Margin %</th>
+                  <th class="px-5 py-3 font-semibold text-center">Risk Tier</th>
+                </tr>
+              </thead>
+              <tbody
+                id="watchlist-tbody"
+                class="divide-y divide-slate-100 text-xs"
+              ></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 4: PRODUCT PERFORMANCE                               -->
+      <!-- ========================================================= -->
+      <section id="view-products" class="view-section space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Top 10 Products Bar Chart -->
+          <div class="bi-card p-5 lg:col-span-6">
+            <div class="flex items-center justify-between mb-3 gap-2">
+              <div>
+                <h2 class="text-sm font-semibold text-slate-900">
+                  Top 10 Products
+                </h2>
+                <p class="text-xs text-slate-500">
+                  Ranked by total revenue or gross profit
+                </p>
+              </div>
+              <div
+                class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs"
+              >
+                <button
+                  type="button"
+                  id="prod-toggle-rev"
+                  class="px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm"
+                >
+                  Revenue
+                </button>
+                <button
+                  type="button"
+                  id="prod-toggle-prof"
+                  class="px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900"
+                >
+                  Profit
+                </button>
+              </div>
+            </div>
+            <div id="chart-products-top10" class="chart-box-lg"></div>
+          </div>
+
+          <!-- Product Treemap -->
+          <div class="bi-card p-5 lg:col-span-6">
+            <div class="mb-3">
+              <h2 class="text-sm font-semibold text-slate-900">
+                Product Revenue Contribution Treemap
+              </h2>
+              <p class="text-xs text-slate-500">
+                Proportional footprint colored by profit margin tier
+              </p>
+            </div>
+            <div id="chart-products-treemap" class="chart-box-lg"></div>
+          </div>
+        </div>
+
+        <!-- Searchable & Sortable Product Table -->
+        <div class="bi-card overflow-hidden">
+          <div
+            class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          >
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900">
+                Product Catalog Performance
+              </h2>
+              <p class="text-xs text-slate-500">
+                Click column headers to sort · Filter dynamically by name
+              </p>
+            </div>
+            <input
+              id="search-product-table"
+              type="text"
+              placeholder="Search product name..."
+              class="px-3 py-1.5 text-xs rounded-lg border border-slate-200 w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+            />
+          </div>
+          <div class="overflow-x-auto max-h-96">
+            <table class="w-full text-left text-sm">
+              <thead
+                class="sticky top-0 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200 z-10"
+              >
+                <tr>
+                  <th
+                    data-sort="name"
+                    class="prod-sort px-5 py-3 font-semibold cursor-pointer hover:text-slate-900"
+                  >
+                    Product Name
+                  </th>
+                  <th
+                    data-sort="qty"
+                    class="prod-sort px-5 py-3 font-semibold text-right cursor-pointer hover:text-slate-900"
+                  >
+                    Qty Sold
+                  </th>
+                  <th
+                    data-sort="revenue"
+                    class="prod-sort px-5 py-3 font-semibold text-right cursor-pointer hover:text-slate-900"
+                  >
+                    Revenue ↓
+                  </th>
+                  <th
+                    data-sort="profit"
+                    class="prod-sort px-5 py-3 font-semibold text-right cursor-pointer hover:text-slate-900"
+                  >
+                    Profit
+                  </th>
+                  <th
+                    data-sort="margin"
+                    class="prod-sort px-5 py-3 font-semibold text-right cursor-pointer hover:text-slate-900"
+                  >
+                    Margin %
+                  </th>
+                </tr>
+              </thead>
+              <tbody
+                id="product-tbody"
+                class="divide-y divide-slate-100 text-xs"
+              ></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 5: CUSTOMER ANALYSIS                                 -->
+      <!-- ========================================================= -->
+      <section id="view-customers" class="view-section space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Top 10 Customers Bar -->
+          <div class="bi-card p-5 lg:col-span-6">
+            <div class="mb-3">
+              <h2 class="text-sm font-semibold text-slate-900">
+                Top 10 Customers by Revenue
+              </h2>
+              <p class="text-xs text-slate-500">
+                Largest accounts with share of total revenue
+              </p>
+            </div>
+            <div id="chart-customers-top10" class="chart-box-lg"></div>
+          </div>
+
+          <!-- Customer Concentration Pareto -->
+          <div class="bi-card p-5 lg:col-span-6">
+            <div class="mb-3">
+              <h2 class="text-sm font-semibold text-slate-900">
+                Customer Concentration (Pareto)
+              </h2>
+              <p class="text-xs text-slate-500">
+                Cumulative revenue share — top 2 customers account for 14.71%
+              </p>
+            </div>
+            <div id="chart-customers-pareto" class="chart-box-lg"></div>
+          </div>
+        </div>
+
+        <!-- Searchable & Sortable Customer Table -->
+        <div class="bi-card overflow-hidden">
+          <div
+            class="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          >
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900">
+                Customer Directory &amp; Contribution
+              </h2>
+              <p class="text-xs text-slate-500">
+                Sorted by revenue · Click headers to re-order
+              </p>
+            </div>
+            <input
+              id="search-customer-table"
+              type="text"
+              placeholder="Search customer or country..."
+              class="px-3 py-1.5 text-xs rounded-lg border border-slate-200 w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+            />
+          </div>
+          <div class="overflow-x-auto max-h-96">
+            <table class="w-full text-left text-sm">
+              <thead
+                class="sticky top-0 bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200 z-10"
+              >
+                <tr>
+                  <th
+                    data-sort="name"
+                    class="cust-sort px-5 py-3 font-semibold cursor-pointer hover:text-slate-900"
+                  >
+                    Customer Name
+                  </th>
+                  <th
+                    data-sort="country"
+                    class="cust-sort px-5 py-3 font-semibold cursor-pointer hover:text-slate-900"
+                  >
+                    Country
+                  </th>
+                  <th
+                    data-sort="revenue"
+                    class="cust-sort px-5 py-3 font-semibold text-right cursor-pointer hover:text-slate-900"
+                  >
+                    Revenue ↓
+                  </th>
+                  <th
+                    data-sort="share"
+                    class="cust-sort px-5 py-3 font-semibold text-right cursor-pointer hover:text-slate-900"
+                  >
+                    % Share
+                  </th>
+                  <th
+                    data-sort="margin"
+                    class="cust-sort px-5 py-3 font-semibold text-right cursor-pointer hover:text-slate-900"
+                  >
+                    Margin %
+                  </th>
+                </tr>
+              </thead>
+              <tbody
+                id="customer-tbody"
+                class="divide-y divide-slate-100 text-xs"
+              ></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VIEW 6: BUSINESS INSIGHTS & RECOMMENDATIONS               -->
+      <!-- ========================================================= -->
+      <section id="view-insights" class="view-section space-y-5">
+        <div class="bi-card p-5 bg-slate-900 text-white border-slate-800">
+          <div
+            class="flex flex-col md:flex-row md:items-center md:justify-between gap-3"
+          >
+            <div>
+              <span
+                class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-300"
+                >Executive Brief</span
+              >
+              <h2 class="text-lg font-bold mt-1">
+                Strategic Insights &amp; Recommended Actions
+              </h2>
+              <p class="text-xs text-slate-300 mt-1">
+                Data-driven findings synthesized from the active ClassicModels
+                dataset.
+              </p>
+            </div>
+            <div
+              id="insights-badge"
+              class="text-xs bg-white/10 border border-white/15 px-3 py-1.5 rounded-lg tabular-nums"
+            >
+              5 Priority Findings
+            </div>
+          </div>
+        </div>
+
+        <div
+          id="insights-grid"
+          class="grid grid-cols-1 md:grid-cols-2 gap-5"
+        ></div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 bg-white mt-8">
+      <div
+        class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500"
+      >
+        <span
+          >ClassicModels Executive BI Dashboard · Powered by Apache ECharts
+          &amp; PapaParse</span
+        >
+        <span id="footer-mode-note"
+          >Viewing verified summary preview metrics — upload CSV for full
+          2,996-row interactivity.</span
+        >
+      </div>
+    </footer>
+
+    <!-- ========================================================= -->
+    <!-- APPLICATION LOGIC (MODULAR & SELF-CONTAINED)              -->
+    <!-- ========================================================= -->
+    <script>
+      (() => {
+        'use strict';
+
+        // ---------- 1. VERIFIED SUMMARY PREVIEW DATA ----------
+        // Reflects exact verified metrics of classicmodels_order_product.csv
+        const SUMMARY_DATA = {
+          meta: {
+            minDate: '2003-01-06',
+            maxDate: '2005-05-31',
+            lineItems: 2996,
+            orders: 326,
+            customers: 98,
+            products: 109,
+            countries: 22,
+            offices: 7,
+            unshippedOrders: 14,
+            nullShippedRows: 141,
+          },
+          totals: {
+            revenue: 9604190.61,
+            cost: 5778310.36,
+            profit: 3825880.25,
+            margin: 39.84,
+            aov: 29460.71,
+          },
+          yearly: [
+            {
+              year: '2003',
+              revenue: 3317348.39,
+              cost: 1996725.45,
+              profit: 1320622.94,
+              margin: 39.81,
+              orders: 111,
+            },
+            {
+              year: '2004',
+              revenue: 4515905.51,
+              cost: 2706524.37,
+              profit: 1809381.14,
+              margin: 40.07,
+              orders: 151,
+            },
+            {
+              year: '2005',
+              revenue: 1770936.71,
+              cost: 1075060.54,
+              profit: 695876.17,
+              margin: 39.29,
+              orders: 64,
+            },
+          ],
+          monthlySeries: [
+            { ym: '2003-01', rev: 116692.77, cost: 70249.05, prof: 46443.72 },
+            { ym: '2003-02', rev: 128403.64, cost: 77299.0, prof: 51104.64 },
+            { ym: '2003-03', rev: 160517.14, cost: 96631.32, prof: 63885.82 },
+            { ym: '2003-04', rev: 185848.59, cost: 111880.85, prof: 73967.74 },
+            { ym: '2003-05', rev: 179435.55, cost: 108020.2, prof: 71415.35 },
+            { ym: '2003-06', rev: 150470.77, cost: 90583.4, prof: 59887.37 },
+            { ym: '2003-07', rev: 201940.36, cost: 121568.1, prof: 80372.26 },
+            { ym: '2003-08', rev: 178257.11, cost: 107310.78, prof: 70946.33 },
+            { ym: '2003-09', rev: 236697.85, cost: 142492.11, prof: 94205.74 },
+            { ym: '2003-10', rev: 514336.21, cost: 309630.4, prof: 204705.81 },
+            { ym: '2003-11', rev: 988025.15, cost: 594791.14, prof: 393234.01 },
+            { ym: '2003-12', rev: 276723.25, cost: 166269.1, prof: 110454.15 },
+            { ym: '2004-01', rev: 292385.21, cost: 175138.74, prof: 117246.47 },
+            { ym: '2004-02', rev: 289502.84, cost: 173412.2, prof: 116090.64 },
+            { ym: '2004-03', rev: 217691.26, cost: 130397.06, prof: 87294.2 },
+            { ym: '2004-04', rev: 187575.77, cost: 112357.89, prof: 75217.88 },
+            { ym: '2004-05', rev: 248325.3, cost: 148746.85, prof: 99578.45 },
+            { ym: '2004-06', rev: 343370.74, cost: 205679.07, prof: 137691.67 },
+            { ym: '2004-07', rev: 325563.49, cost: 195012.53, prof: 130550.96 },
+            { ym: '2004-08', rev: 419327.09, cost: 251176.93, prof: 168150.16 },
+            { ym: '2004-09', rev: 283799.8, cost: 169996.08, prof: 113803.72 },
+            { ym: '2004-10', rev: 500233.86, cost: 299640.08, prof: 200593.78 },
+            { ym: '2004-11', rev: 979291.98, cost: 586595.9, prof: 392696.08 },
+            { ym: '2004-12', rev: 428838.17, cost: 258371.04, prof: 170467.13 },
+            { ym: '2005-01', rev: 307737.02, cost: 186826.37, prof: 120910.65 },
+            { ym: '2005-02', rev: 317192.17, cost: 192567.65, prof: 124624.52 },
+            { ym: '2005-03', rev: 359711.96, cost: 218381.16, prof: 141330.8 },
+            { ym: '2005-04', rev: 344820.62, cost: 209340.62, prof: 135480.0 },
+            { ym: '2005-05', rev: 441474.94, cost: 267944.74, prof: 173530.2 },
+          ],
+          countries: [
+            { name: 'USA', revenue: 3273280.05, share: 34.08 },
+            { name: 'Spain', revenue: 1099389.09, share: 11.45 },
+            { name: 'France', revenue: 1007374.02, share: 10.49 },
+            { name: 'Australia', revenue: 562582.59, share: 5.86 },
+            { name: 'New Zealand', revenue: 476847.01, share: 4.96 },
+            { name: 'UK', revenue: 436947.44, share: 4.55 },
+            { name: 'Italy', revenue: 360616.81, share: 3.75 },
+            { name: 'Finland', revenue: 295149.35, share: 3.07 },
+            { name: 'Singapore', revenue: 263997.78, share: 2.75 },
+            { name: 'Canada', revenue: 205911.86, share: 2.14 },
+          ],
+          offices: [
+            { name: 'Paris', revenue: 2819168.9, profit: 1122029.22 },
+            { name: 'San Francisco', revenue: 1852398.11, profit: 737254.45 },
+            { name: 'NYC', revenue: 1420881.94, profit: 567210.12 },
+            { name: 'Boston', revenue: 1011245.5, profit: 403185.77 },
+            { name: 'Sydney', revenue: 1039429.6, profit: 414920.14 },
+            { name: 'London', revenue: 993450.25, profit: 396088.9 },
+            { name: 'Tokyo', revenue: 467616.31, profit: 185191.65 },
+          ],
+          products: [
+            {
+              name: '1992 Ferrari 360 Spider red',
+              qty: 1808,
+              revenue: 276839.98,
+              cost: 140856.24,
+              profit: 135983.74,
+              margin: 49.12,
+            },
+            {
+              name: '2001 Ferrari Enzo',
+              qty: 1019,
+              revenue: 190755.86,
+              cost: 97400.0,
+              profit: 93355.86,
+              margin: 48.94,
+            },
+            {
+              name: '1952 Alpine Renault 1300',
+              qty: 961,
+              revenue: 190017.96,
+              cost: 94742.95,
+              profit: 95275.01,
+              margin: 50.14,
+            },
+            {
+              name: '2003 Harley-Davidson Eagle Drag Bike',
+              qty: 985,
+              revenue: 170686.0,
+              cost: 89661.36,
+              profit: 81024.64,
+              margin: 47.47,
+            },
+            {
+              name: '1968 Ford Mustang',
+              qty: 933,
+              revenue: 161531.48,
+              cost: 88955.38,
+              profit: 72576.1,
+              margin: 44.93,
+            },
+            {
+              name: '1969 Ford Falcon',
+              qty: 965,
+              revenue: 152543.02,
+              cost: 80146.2,
+              profit: 72396.82,
+              margin: 47.46,
+            },
+            {
+              name: '1980s Black Hawk Helicopter',
+              qty: 1040,
+              revenue: 144959.91,
+              cost: 80360.8,
+              profit: 64599.11,
+              margin: 44.56,
+            },
+            {
+              name: '1998 Chrysler Plymouth Prowler',
+              qty: 986,
+              revenue: 142530.63,
+              cost: 100088.86,
+              profit: 42441.77,
+              margin: 29.78,
+            },
+            {
+              name: '1917 Grand Touring Sedan',
+              qty: 918,
+              revenue: 140535.6,
+              cost: 79590.6,
+              profit: 60945.0,
+              margin: 43.37,
+            },
+            {
+              name: '2002 Suzuki XREO',
+              qty: 1028,
+              revenue: 135767.03,
+              cost: 68125.56,
+              profit: 67641.47,
+              margin: 49.82,
+            },
+            {
+              name: '1956 Porsche 356A Coupe',
+              qty: 1052,
+              revenue: 134240.71,
+              cost: 103405.62,
+              profit: 30835.09,
+              margin: 22.97,
+            },
+            {
+              name: '1962 LanciaA Delta 16V',
+              qty: 969,
+              revenue: 123123.01,
+              cost: 96393.01,
+              profit: 26730.0,
+              margin: 21.71,
+            },
+            {
+              name: '1940s Ford truck',
+              qty: 1061,
+              revenue: 114232.79,
+              cost: 89935.48,
+              profit: 24297.31,
+              margin: 21.27,
+            },
+            {
+              name: '1948 Porsche 356-A Roadster',
+              qty: 942,
+              revenue: 66455.62,
+              cost: 52393.61,
+              profit: 14062.01,
+              margin: 21.16,
+            },
+            {
+              name: '1982 Ducati 900 Monster',
+              qty: 947,
+              revenue: 57995.25,
+              cost: 44604.15,
+              profit: 13391.1,
+              margin: 23.09,
+            },
+          ],
+          customers: [
+            {
+              name: 'Euro+ Shopping Channel',
+              country: 'Spain',
+              revenue: 820689.54,
+              share: 8.55,
+              margin: 39.9,
+            },
+            {
+              name: 'Mini Gifts Distributors Ltd.',
+              country: 'USA',
+              revenue: 591827.34,
+              share: 6.16,
+              margin: 40.12,
+            },
+            {
+              name: 'Australian Collectors, Co.',
+              country: 'Australia',
+              revenue: 180585.07,
+              share: 1.88,
+              margin: 40.45,
+            },
+            {
+              name: 'Muscle Machine Inc',
+              country: 'USA',
+              revenue: 177913.95,
+              share: 1.85,
+              margin: 39.68,
+            },
+            {
+              name: 'La Rochelle Gifts',
+              country: 'France',
+              revenue: 158573.12,
+              share: 1.65,
+              margin: 41.02,
+            },
+            {
+              name: 'Dragon Souveniers, Ltd.',
+              country: 'Singapore',
+              revenue: 156251.03,
+              share: 1.63,
+              margin: 38.91,
+            },
+            {
+              name: 'Land of Toys Inc.',
+              country: 'USA',
+              revenue: 149085.15,
+              share: 1.55,
+              margin: 40.2,
+            },
+            {
+              name: 'The Sharp Gifts Warehouse',
+              country: 'USA',
+              revenue: 143536.27,
+              share: 1.49,
+              margin: 39.15,
+            },
+            {
+              name: 'AV Stores, Co.',
+              country: 'UK',
+              revenue: 148410.09,
+              share: 1.55,
+              margin: 39.88,
+            },
+            {
+              name: "Anna's Decorations, Ltd",
+              country: 'Australia',
+              revenue: 137034.22,
+              share: 1.43,
+              margin: 40.05,
+            },
+          ],
+        };
+
+        // ---------- 2. APPLICATION STATE ----------
+        const state = {
+          mode: 'PREVIEW', // 'PREVIEW' | 'LIVE'
+          rawRows: [],
+          filteredRows: [],
+          filters: {
+            yearPreset: 'ALL',
+            startDate: '',
+            endDate: '',
+            office: 'ALL',
+            country: 'ALL',
+            customer: 'ALL',
+          },
+          comboMode: 'year', // 'year' | 'month'
+          prodToggle: 'revenue', // 'revenue' | 'profit'
+          prodSort: { key: 'revenue', dir: 'desc' },
+          custSort: { key: 'revenue', dir: 'desc' },
+          charts: {},
+        };
+
+        // ---------- 3. FORMATTERS & HELPERS ----------
+        const fmtUSD = (v) => {
+          if (v == null || isNaN(v)) return '$0';
+          return new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: 'USD',
+            maximumFractionDigits: 0,
+          }).format(v);
+        };
+        const fmtUSDExact = (v) => {
+          if (v == null || isNaN(v)) return '$0.00';
+          return new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: 'USD',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }).format(v);
+        };
+        const fmtCompactUSD = (v) => {
+          if (Math.abs(v) >= 1e6) return '$' + (v / 1e6).toFixed(2) + 'M';
+          if (Math.abs(v) >= 1e3) return '$' + (v / 1e3).toFixed(1) + 'K';
+          return '$' + v.toFixed(0);
+        };
+        const fmtNum = (v) => new Intl.NumberFormat('en-US').format(v || 0);
+        const fmtPct = (v) => (isFinite(v) ? v.toFixed(2) + '%' : '0.00%');
+
+        function showToast(msg, isError = false) {
+          const toast = document.getElementById('toast');
+          const dot = document.getElementById('toast-dot');
+          document.getElementById('toast-msg').textContent = msg;
+          dot.className =
+            'w-2 h-2 rounded-full ' +
+            (isError ? 'bg-rose-400' : 'bg-emerald-400');
+          toast.classList.remove('hidden');
+          toast.classList.add('flex');
+          clearTimeout(showToast._t);
+          showToast._t = setTimeout(() => {
+            toast.classList.add('hidden');
+            toast.classList.remove('flex');
+          }, 3500);
+        }
+
+        function marginBadgeHTML(m) {
+          if (m < 25)
+            return `<span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 tabular-nums">${m.toFixed(2)}%</span>`;
+          if (m < 35)
+            return `<span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 tabular-nums">${m.toFixed(2)}%</span>`;
+          return `<span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">${m.toFixed(2)}%</span>`;
+        }
+
+        // ---------- 4. DATA AGGREGATION ----------
+        function getComputedDataset() {
+          if (state.mode === 'PREVIEW') {
+            const yr = state.filters.yearPreset;
+            if (yr !== 'ALL') {
+              const yObj = SUMMARY_DATA.yearly.find((y) => y.year === yr);
+              const ratio = yObj
+                ? yObj.revenue / SUMMARY_DATA.totals.revenue
+                : 1;
+              const monthly = SUMMARY_DATA.monthlySeries.filter((m) =>
+                m.ym.startsWith(yr),
+              );
+              return {
+                totals: {
+                  revenue: yObj.revenue,
+                  cost: yObj.cost,
+                  profit: yObj.profit,
+                  margin: yObj.margin,
+                  orders: yObj.orders,
+                  aov: yObj.revenue / yObj.orders,
+                  lineItems: Math.round(SUMMARY_DATA.meta.lineItems * ratio),
+                  unshippedOrders: yr === '2005' ? 14 : 0,
+                },
+                yearly: [yObj],
+                monthlySeries: monthly,
+                countries: SUMMARY_DATA.countries.map((c) => ({
+                  ...c,
+                  revenue: c.revenue * ratio,
+                })),
+                offices: SUMMARY_DATA.offices.map((o) => ({
+                  ...o,
+                  revenue: o.revenue * ratio,
+                  profit: o.profit * ratio,
+                })),
+                products: SUMMARY_DATA.products.map((p) => ({
+                  ...p,
+                  qty: Math.round(p.qty * ratio),
+                  revenue: p.revenue * ratio,
+                  cost: p.cost * ratio,
+                  profit: p.profit * ratio,
+                })),
+                customers: SUMMARY_DATA.customers.map((c) => ({
+                  ...c,
+                  revenue: c.revenue * ratio,
+                })),
+              };
+            }
+            return {
+              totals: {
+                ...SUMMARY_DATA.totals,
+                orders: SUMMARY_DATA.meta.orders,
+                lineItems: SUMMARY_DATA.meta.lineItems,
+                unshippedOrders: SUMMARY_DATA.meta.unshippedOrders,
+              },
+              yearly: SUMMARY_DATA.yearly,
+              monthlySeries: SUMMARY_DATA.monthlySeries,
+              countries: SUMMARY_DATA.countries,
+              offices: SUMMARY_DATA.offices,
+              products: SUMMARY_DATA.products,
+              customers: SUMMARY_DATA.customers,
+            };
+          }
+
+          // LIVE CSV MODE
+          const rows = state.filteredRows;
+          let revenue = 0,
+            cost = 0,
+            profit = 0;
+          const orderSet = new Set();
+          const unshippedSet = new Set();
+          const yearMap = new Map();
+          const monthMap = new Map();
+          const countryMap = new Map();
+          const officeMap = new Map();
+          const productMap = new Map();
+          const customerMap = new Map();
+
+          for (const r of rows) {
+            revenue += r.Revenue;
+            cost += r.Cost;
+            profit += r.Profit;
+            orderSet.add(r.orderNumber);
+            if (!r.shippedDate || r.shippedDate.trim() === '')
+              unshippedSet.add(r.orderNumber);
+
+            const yr = (r.orderDate || '').slice(0, 4);
+            const ym = (r.orderDate || '').slice(0, 7);
+            if (yr) {
+              if (!yearMap.has(yr))
+                yearMap.set(yr, {
+                  year: yr,
+                  revenue: 0,
+                  cost: 0,
+                  profit: 0,
+                  orders: new Set(),
+                });
+              const yo = yearMap.get(yr);
+              yo.revenue += r.Revenue;
+              yo.cost += r.Cost;
+              yo.profit += r.Profit;
+              yo.orders.add(r.orderNumber);
+            }
+            if (ym) {
+              if (!monthMap.has(ym))
+                monthMap.set(ym, { ym, rev: 0, cost: 0, prof: 0 });
+              const mo = monthMap.get(ym);
+              mo.rev += r.Revenue;
+              mo.cost += r.Cost;
+              mo.prof += r.Profit;
+            }
+            if (r.customerCountry) {
+              countryMap.set(
+                r.customerCountry,
+                (countryMap.get(r.customerCountry) || 0) + r.Revenue,
+              );
+            }
+            if (r.officeCity) {
+              if (!officeMap.has(r.officeCity))
+                officeMap.set(r.officeCity, {
+                  name: r.officeCity,
+                  revenue: 0,
+                  profit: 0,
+                });
+              const oo = officeMap.get(r.officeCity);
+              oo.revenue += r.Revenue;
+              oo.profit += r.Profit;
+            }
+            if (r.productName) {
+              if (!productMap.has(r.productName))
+                productMap.set(r.productName, {
+                  name: r.productName,
+                  qty: 0,
+                  revenue: 0,
+                  cost: 0,
+                  profit: 0,
+                });
+              const po = productMap.get(r.productName);
+              po.qty += r.quantityOrdered;
+              po.revenue += r.Revenue;
+              po.cost += r.Cost;
+              po.profit += r.Profit;
+            }
+            if (r.customerName) {
+              if (!customerMap.has(r.customerName))
+                customerMap.set(r.customerName, {
+                  name: r.customerName,
+                  country: r.customerCountry || '-',
+                  revenue: 0,
+                  profit: 0,
+                });
+              const co = customerMap.get(r.customerName);
+              co.revenue += r.Revenue;
+              co.profit += r.Profit;
+            }
+          }
+
+          const orders = orderSet.size;
+          const margin = revenue > 0 ? (profit / revenue) * 100 : 0;
+          const yearly = Array.from(yearMap.values())
+            .sort((a, b) => a.year.localeCompare(b.year))
+            .map((y) => ({
+              year: y.year,
+              revenue: y.revenue,
+              cost: y.cost,
+              profit: y.profit,
+              margin: y.revenue > 0 ? (y.profit / y.revenue) * 100 : 0,
+              orders: y.orders.size,
+            }));
+          const monthlySeries = Array.from(monthMap.values()).sort((a, b) =>
+            a.ym.localeCompare(b.ym),
+          );
+          const countries = Array.from(countryMap.entries())
+            .map(([name, rev]) => ({
+              name,
+              revenue: rev,
+              share: revenue > 0 ? (rev / revenue) * 100 : 0,
+            }))
+            .sort((a, b) => b.revenue - a.revenue);
+          const offices = Array.from(officeMap.values()).sort(
+            (a, b) => b.revenue - a.revenue,
+          );
+          const products = Array.from(productMap.values())
+            .map((p) => ({
+              ...p,
+              margin: p.revenue > 0 ? (p.profit / p.revenue) * 100 : 0,
+            }))
+            .sort((a, b) => b.revenue - a.revenue);
+          const customers = Array.from(customerMap.values())
+            .map((c) => ({
+              ...c,
+              share: revenue > 0 ? (c.revenue / revenue) * 100 : 0,
+              margin: c.revenue > 0 ? (c.profit / c.revenue) * 100 : 0,
+            }))
+            .sort((a, b) => b.revenue - a.revenue);
+
+          return {
+            totals: {
+              revenue,
+              cost,
+              profit,
+              margin,
+              orders,
+              aov: orders > 0 ? revenue / orders : 0,
+              lineItems: rows.length,
+              unshippedOrders: unshippedSet.size,
+            },
+            yearly,
+            monthlySeries,
+            countries,
+            offices,
+            products,
+            customers,
+          };
+        }
+
+        // ---------- 5. ECHARTS INITIALIZATION & RENDERING ----------
+        function getChart(id) {
+          if (!state.charts[id]) {
+            const el = document.getElementById(id);
+            if (!el) return null;
+            state.charts[id] = echarts.init(el);
+          }
+          return state.charts[id];
+        }
+
+        function renderKPIs(d) {
+          const t = d.totals;
+          document.getElementById('kpi-revenue').textContent = fmtCompactUSD(
+            t.revenue,
+          );
+          document.getElementById('kpi-profit').textContent = fmtCompactUSD(
+            t.profit,
+          );
+          document.getElementById('kpi-cost').textContent = fmtCompactUSD(
+            t.cost,
+          );
+          document.getElementById('kpi-margin').textContent = fmtPct(t.margin);
+          document.getElementById('kpi-orders').textContent = fmtNum(t.orders);
+          document.getElementById('kpi-aov').textContent = fmtUSD(t.aov);
+
+          document.getElementById('kpi-cost-sub').textContent =
+            (t.revenue > 0 ? ((t.cost / t.revenue) * 100).toFixed(2) : '0.00') +
+            '% of rev';
+          document.getElementById('kpi-orders-sub').textContent =
+            `${fmtNum(t.unshippedOrders)} unshipped`;
+          document.getElementById('kpi-aov-sub').textContent =
+            `${fmtNum(t.lineItems)} line items`;
+        }
+
+        function renderOverviewCharts(d) {
+          const combo = getChart('chart-overview-combo');
+          if (combo) {
+            const useYear = state.comboMode === 'year';
+            const labels = useYear
+              ? d.yearly.map((y) => y.year)
+              : d.monthlySeries.map((m) => m.ym);
+            const rev = useYear
+              ? d.yearly.map((y) => +y.revenue.toFixed(0))
+              : d.monthlySeries.map((m) => +m.rev.toFixed(0));
+            const cost = useYear
+              ? d.yearly.map((y) => +y.cost.toFixed(0))
+              : d.monthlySeries.map((m) => +m.cost.toFixed(0));
+            const margin = useYear
+              ? d.yearly.map((y) => +y.margin.toFixed(2))
+              : d.monthlySeries.map((m) =>
+                  m.rev > 0 ? +((m.prof / m.rev) * 100).toFixed(2) : 0,
+                );
+
+            combo.setOption(
+              {
+                tooltip: {
+                  trigger: 'axis',
+                  backgroundColor: '#0F172A',
+                  borderColor: '#334155',
+                  textStyle: { color: '#F8FAFC', fontSize: 12 },
+                  formatter: (params) => {
+                    let html = `<div class="font-semibold mb-1">${params[0].axisValue}</div>`;
+                    params.forEach((p) => {
+                      const val = p.seriesName.includes('%')
+                        ? p.value + '%'
+                        : fmtUSD(p.value);
+                      html += `<div style="display:flex;justify-content:space-between;gap:14px;"><span>${p.marker}${p.seriesName}</span><span style="font-weight:600">${val}</span></div>`;
+                    });
+                    return html;
+                  },
+                },
+                legend: {
+                  bottom: 0,
+                  textStyle: { color: '#475569', fontSize: 11 },
+                },
+                grid: { left: 60, right: 50, top: 20, bottom: 45 },
+                xAxis: {
+                  type: 'category',
+                  data: labels,
+                  axisLine: { lineStyle: { color: '#E2E8F0' } },
+                  axisLabel: { color: '#64748B', fontSize: 11 },
+                },
+                yAxis: [
+                  {
+                    type: 'value',
+                    axisLabel: {
+                      color: '#64748B',
+                      fontSize: 11,
+                      formatter: (v) => fmtCompactUSD(v),
+                    },
+                    splitLine: { lineStyle: { color: '#F1F5F9' } },
+                  },
+                  {
+                    type: 'value',
+                    min: 30,
+                    max: 50,
+                    axisLabel: {
+                      color: '#64748B',
+                      fontSize: 11,
+                      formatter: '{value}%',
+                    },
+                    splitLine: { show: false },
+                  },
+                ],
+                series: [
+                  {
+                    name: 'Revenue',
+                    type: 'bar',
+                    data: rev,
+                    itemStyle: { color: '#4F46E5', borderRadius: [4, 4, 0, 0] },
+                    barMaxWidth: 38,
+                  },
+                  {
+                    name: 'Cost (COGS)',
+                    type: 'bar',
+                    data: cost,
+                    itemStyle: { color: '#E11D48', borderRadius: [4, 4, 0, 0] },
+                    barMaxWidth: 38,
+                  },
+                  {
+                    name: 'Profit Margin %',
+                    type: 'line',
+                    yAxisIndex: 1,
+                    data: margin,
+                    smooth: true,
+                    symbolSize: 6,
+                    itemStyle: { color: '#059669' },
+                    lineStyle: { width: 2.5 },
+                  },
+                ],
+              },
+              true,
+            );
+          }
+
+          const cChart = getChart('chart-overview-country');
+          if (cChart) {
+            const top = d.countries.slice(0, 8).reverse();
+            cChart.setOption(
+              {
+                tooltip: {
+                  trigger: 'axis',
+                  axisPointer: { type: 'shadow' },
+                  backgroundColor: '#0F172A',
+                  textStyle: { color: '#fff', fontSize: 12 },
+                  formatter: (p) =>
+                    `${p[0].name}<br/><b>${fmtUSDExact(p[0].value)}</b>`,
+                },
+                grid: { left: 90, right: 20, top: 10, bottom: 25 },
+                xAxis: {
+                  type: 'value',
+                  axisLabel: {
+                    color: '#64748B',
+                    fontSize: 10,
+                    formatter: (v) => fmtCompactUSD(v),
+                  },
+                  splitLine: { lineStyle: { color: '#F1F5F9' } },
+                },
+                yAxis: {
+                  type: 'category',
+                  data: top.map((c) => c.name),
+                  axisLine: { lineStyle: { color: '#E2E8F0' } },
+                  axisLabel: { color: '#334155', fontSize: 11 },
+                },
+                series: [
+                  {
+                    type: 'bar',
+                    data: top.map((c) => +c.revenue.toFixed(2)),
+                    itemStyle: { color: '#0D9488', borderRadius: [0, 4, 4, 0] },
+                    barMaxWidth: 18,
+                  },
+                ],
+              },
+              true,
+            );
+          }
+        }
+
+        function renderSalesCharts(d) {
+          const area = getChart('chart-sales-area');
+          if (area) {
+            area.setOption(
+              {
+                tooltip: {
+                  trigger: 'axis',
+                  backgroundColor: '#0F172A',
+                  textStyle: { color: '#fff', fontSize: 12 },
+                },
+                legend: {
+                  bottom: 0,
+                  textStyle: { color: '#475569', fontSize: 11 },
+                },
+                grid: { left: 60, right: 20, top: 20, bottom: 45 },
+                xAxis: {
+                  type: 'category',
+                  data: d.monthlySeries.map((m) => m.ym),
+                  axisLabel: { color: '#64748B', fontSize: 10 },
+                },
+                yAxis: {
+                  type: 'value',
+                  axisLabel: {
+                    color: '#64748B',
+                    fontSize: 11,
+                    formatter: (v) => fmtCompactUSD(v),
+                  },
+                  splitLine: { lineStyle: { color: '#F1F5F9' } },
+                },
+                series: [
+                  {
+                    name: 'Revenue',
+                    type: 'line',
+                    smooth: true,
+                    data: d.monthlySeries.map((m) => +m.rev.toFixed(2)),
+                    itemStyle: { color: '#4F46E5' },
+                    areaStyle: { color: 'rgba(79,70,229,0.12)' },
+                  },
+                  {
+                    name: 'Profit',
+                    type: 'line',
+                    smooth: true,
+                    data: d.monthlySeries.map((m) => +m.prof.toFixed(2)),
+                    itemStyle: { color: '#059669' },
+                    areaStyle: { color: 'rgba(5,150,105,0.12)' },
+                  },
+                ],
+              },
+              true,
+            );
+          }
+
+          const off = getChart('chart-sales-office');
+          if (off) {
+            const sorted = [...d.offices].sort((a, b) => a.revenue - b.revenue);
+            off.setOption(
+              {
+                tooltip: {
+                  trigger: 'axis',
+                  axisPointer: { type: 'shadow' },
+                  backgroundColor: '#0F172A',
+                  textStyle: { color: '#fff', fontSize: 12 },
+                },
+                legend: {
+                  bottom: 0,
+                  textStyle: { color: '#475569', fontSize: 11 },
+                },
+                grid: { left: 95, right: 20, top: 15, bottom: 40 },
+                xAxis: {
+                  type: 'value',
+                  axisLabel: {
+                    color: '#64748B',
+                    fontSize: 10,
+                    formatter: (v) => fmtCompactUSD(v),
+                  },
+                  splitLine: { lineStyle: { color: '#F1F5F9' } },
+                },
+                yAxis: {
+                  type: 'category',
+                  data: sorted.map((o) => o.name),
+                  axisLabel: { color: '#334155', fontSize: 11 },
+                },
+                series: [
+                  {
+                    name: 'Revenue',
+                    type: 'bar',
+                    data: sorted.map((o) => +o.revenue.toFixed(0)),
+                    itemStyle: { color: '#4F46E5', borderRadius: [0, 3, 3, 0] },
+                  },
+                  {
+                    name: 'Profit',
+                    type: 'bar',
+                    data: sorted.map((o) => +o.profit.toFixed(0)),
+                    itemStyle: { color: '#059669', borderRadius: [0, 3, 3, 0] },
+                  },
+                ],
+              },
+              true,
+            );
+          }
+
+          const hm = getChart('chart-sales-heatmap');
+          if (hm) {
+            const months = [
+              'Jan',
+              'Feb',
+              'Mar',
+              'Apr',
+              'May',
+              'Jun',
+              'Jul',
+              'Aug',
+              'Sep',
+              'Oct',
+              'Nov',
+              'Dec',
+            ];
+            const years = Array.from(
+              new Set(d.monthlySeries.map((m) => m.ym.slice(0, 4))),
+            ).sort();
+            const data = [];
+            let maxVal = 0;
+            d.monthlySeries.forEach((m) => {
+              const yi = years.indexOf(m.ym.slice(0, 4));
+              const mi = parseInt(m.ym.slice(5, 7), 10) - 1;
+              const val = +m.rev.toFixed(0);
+              if (val > maxVal) maxVal = val;
+              data.push([mi, yi, val]);
+            });
+            hm.setOption(
+              {
+                tooltip: {
+                  position: 'top',
+                  backgroundColor: '#0F172A',
+                  textStyle: { color: '#fff', fontSize: 12 },
+                  formatter: (p) =>
+                    `${months[p.value[0]]} ${years[p.value[1]]}<br/><b>${fmtUSD(p.value[2])}</b>`,
+                },
+                grid: { left: 55, right: 25, top: 15, bottom: 55 },
+                xAxis: {
+                  type: 'category',
+                  data: months,
+                  axisLabel: { color: '#475569', fontSize: 11 },
+                },
+                yAxis: {
+                  type: 'category',
+                  data: years,
+                  axisLabel: { color: '#475569', fontSize: 11 },
+                },
+                visualMap: {
+                  min: 0,
+                  max: maxVal || 100000,
+                  orient: 'horizontal',
+                  left: 'center',
+                  bottom: 0,
+                  inRange: {
+                    color: ['#EEF2FF', '#A5B4FC', '#4F46E5', '#312E81'],
+                  },
+                  textStyle: { color: '#64748B', fontSize: 10 },
+                },
+                series: [
+                  {
+                    type: 'heatmap',
+                    data,
+                    label: { show: false },
+                    emphasis: {
+                      itemStyle: {
+                        shadowBlur: 6,
+                        shadowColor: 'rgba(0,0,0,0.2)',
+                      },
+                    },
+                  },
+                ],
+              },
+              true,
+            );
+          }
+        }
+
+        function renderProfitCharts(d) {
+          const wf = getChart('chart-profit-waterfall');
+          if (wf) {
+            const rev = +d.totals.revenue.toFixed(0);
+            const cost = +d.totals.cost.toFixed(0);
+            const prof = +d.totals.profit.toFixed(0);
+            wf.setOption(
+              {
+                tooltip: {
+                  trigger: 'axis',
+                  axisPointer: { type: 'shadow' },
+                  backgroundColor: '#0F172A',
+                  textStyle: { color: '#fff', fontSize: 12 },
+                },
+                grid: { left: 65, right: 20, top: 20, bottom: 35 },
+                xAxis: {
+                  type: 'category',
+                  data: ['Total Revenue', 'Product Cost', 'Gross Profit'],
+                  axisLabel: { color: '#334155', fontSize: 11 },
+                },
+                yAxis: {
+                  type: 'value',
+                  axisLabel: {
+                    color: '#64748B',
+                    fontSize: 10,
+                    formatter: (v) => fmtCompactUSD(v),
+                  },
+                  splitLine: { lineStyle: { color: '#F1F5F9' } },
+                },
+                series: [
+                  {
+                    type: 'bar',
+                    stack: 'wf',
+                    itemStyle: { color: 'transparent' },
+                    data: [0, prof, 0],
+                  },
+                  {
+                    type: 'bar',
+                    stack: 'wf',
+                    barMaxWidth: 55,
+                    data: [
+                      {
+                        value: rev,
+                        itemStyle: {
+                          color: '#4F46E5',
+                          borderRadius: [4, 4, 0, 0],
+                        },
+                      },
+                      {
+                        value: cost,
+                        itemStyle: {
+                          color: '#E11D48',
+                          borderRadius: [4, 4, 0, 0],
+                        },
+                      },
+                      {
+                        value: prof,
+                        itemStyle: {
+                          color: '#059669',
+                          borderRadius: [4, 4, 0, 0],
+                        },
+                      },
+                    ],
+                    label: {
+                      show: true,
+                      position: 'top',
+                      formatter: (p) => fmtCompactUSD(p.value),
+                      color: '#0F172A',
+                      fontSize: 11,
+                      fontWeight: 600,
+                    },
+                  },
+                ],
+              },
+              true,
+            );
+          }
+
+          const sc = getChart('chart-profit-scatter');
+          if (sc) {
+            sc.setOption(
+              {
+                tooltip: {
+                  backgroundColor: '#0F172A',
+                  textStyle: { color: '#fff', fontSize: 12 },
+                  formatter: (p) =>
+                    `<b>${p.data[3]}</b><br/>Revenue: ${fmtUSD(p.data[0])}<br/>Margin: ${p.data[1].toFixed(2)}%<br/>Qty: ${fmtNum(p.data[2])}`,
+                },
+                grid: { left: 60, right: 25, top: 20, bottom: 45 },
+                xAxis: {
+                  type: 'value',
+                  name: 'Revenue',
+                  nameLocation: 'middle',
+                  nameGap: 26,
+                  axisLabel: {
+                    color: '#64748B',
+                    fontSize: 10,
+                    formatter: (v) => fmtCompactUSD(v),
+                  },
+                  splitLine: { lineStyle: { color: '#F1F5F9' } },
+                },
+                yAxis: {
+                  type: 'value',
+                  name: 'Margin %',
+                  axisLabel: {
+                    color: '#64748B',
+                    fontSize: 10,
+                    formatter: '{value}%',
+                  },
+                  splitLine: { lineStyle: { color: '#F1F5F9' } },
+                },
+                series: [
+                  {
+                    type: 'scatter',
+                    data: d.products.map((p) => [
+                      p.revenue,
+                      p.margin,
+                      p.qty,
+                      p.name,
+                    ]),
+                    symbolSize: (val) =>
+                      Math.max(
+                        10,
+                        Math.min(34, Math.sqrt(val[2] || 100) * 0.65),
+                      ),
+                    itemStyle: {
+                      color: (p) =>
+                        p.data[1] < 25
+                          ? '#E11D48'
+                          : p.data[1] < 35
+                            ? '#D97706'
+                            : '#059669',
+                      opacity: 0.85,
+                    },
+                  },
+                ],
+              },
+              true,
+            );
+          }
+
+          // Low-margin watchlist table
+          const flagged = d.products
+            .filter((p) => p.margin < 25)
+            .sort((a, b) => a.margin - b.margin);
+          document.getElementById('watchlist-count-pill').textContent =
+            `${flagged.length} flagged`;
+          const tbody = document.getElementById('watchlist-tbody');
+          tbody.innerHTML = flagged.length
+            ? flagged
+                .map(
+                  (p) => `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-5 py-3 font-medium text-slate-900">${p.name}</td>
+            <td class="px-5 py-3 text-right tabular-nums text-slate-700">${fmtUSDExact(p.revenue)}</td>
+            <td class="px-5 py-3 text-right tabular-nums text-slate-500">${fmtUSDExact(p.cost)}</td>
+            <td class="px-5 py-3 text-right tabular-nums text-slate-900 font-medium">${fmtUSDExact(p.profit)}</td>
+            <td class="px-5 py-3 text-right">${marginBadgeHTML(p.margin)}</td>
+            <td class="px-5 py-3 text-center"><span class="text-[11px] font-medium px-2 py-0.5 rounded bg-rose-100 text-rose-700">High Risk</span></td>
+          </tr>
+        `,
+                )
+                .join('')
+            : `<tr><td colspan="6" class="px-5 py-6 text-center text-slate-500">No products under 25% margin in the current filter selection.</td></tr>`;
+        }
+
+        function renderProductCharts(d) {
+          const key = state.prodToggle;
+          const top10 = [...d.products]
+            .sort((a, b) => b[key] - a[key])
+            .slice(0, 10)
+            .reverse();
+          const bar = getChart('chart-products-top10');
+          if (bar) {
+            bar.setOption(
+              {
+                tooltip: {
+                  trigger: 'axis',
+                  axisPointer: { type: 'shadow' },
+                  backgroundColor: '#0F172A',
+                  textStyle: { color: '#fff', fontSize: 12 },
+                  formatter: (p) =>
+                    `${p[0].name}<br/><b>${fmtUSDExact(p[0].value)}</b>`,
+                },
+                grid: { left: 170, right: 20, top: 10, bottom: 25 },
+                xAxis: {
+                  type: 'value',
+                  axisLabel: {
+                    color: '#64748B',
+                    fontSize: 10,
+                    formatter: (v) => fmtCompactUSD(v),
+                  },
+                  splitLine: { lineStyle: { color: '#F1F5F9' } },
+                },
+                yAxis: {
+                  type: 'category',
+                  data: top10.map((p) =>
+                    p.name.length > 26 ? p.name.slice(0, 26) + '…' : p.name,
+                  ),
+                  axisLabel: { color: '#334155', fontSize: 11 },
+                },
+                series: [
+                  {
+                    type: 'bar',
+                    data: top10.map((p) => +p[key].toFixed(2)),
+                    itemStyle: {
+                      color: key === 'revenue' ? '#4F46E5' : '#059669',
+                      borderRadius: [0, 4, 4, 0],
+                    },
+                    barMaxWidth: 20,
+                  },
+                ],
+              },
+              true,
+            );
+          }
+
+          const tm = getChart('chart-products-treemap');
+          if (tm) {
+            tm.setOption(
+              {
+                tooltip: {
+                  backgroundColor: '#0F172A',
+                  textStyle: { color: '#fff', fontSize: 12 },
+                  formatter: (p) =>
+                    `<b>${p.name}</b><br/>Revenue: ${fmtUSD(p.value)}<br/>Margin: ${p.data.margin.toFixed(2)}%`,
+                },
+                series: [
+                  {
+                    type: 'treemap',
+                    roam: false,
+                    breadcrumb: { show: false },
+                    label: { show: true, formatter: '{b}', fontSize: 11 },
+                    data: d.products.slice(0, 25).map((p) => ({
+                      name: p.name,
+                      value: +p.revenue.toFixed(2),
+                      margin: p.margin,
+                      itemStyle: {
+                        color:
+                          p.margin < 25
+                            ? '#E11D48'
+                            : p.margin < 38
+                              ? '#D97706'
+                              : '#0D9488',
+                        borderColor: '#fff',
+                        borderWidth: 2,
+                      },
+                    })),
+                  },
+                ],
+              },
+              true,
+            );
+          }
+
+          renderProductTable(d);
+        }
+
+        function renderProductTable(d) {
+          const q = (
+            document.getElementById('search-product-table').value || ''
+          ).toLowerCase();
+          const { key, dir } = state.prodSort;
+          const rows = d.products
+            .filter((p) => p.name.toLowerCase().includes(q))
+            .sort((a, b) => {
+              const mult = dir === 'asc' ? 1 : -1;
+              if (key === 'name') return a.name.localeCompare(b.name) * mult;
+              return (a[key] - b[key]) * mult;
+            });
+          document.getElementById('product-tbody').innerHTML = rows
+            .map(
+              (p) => `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-5 py-2.5 font-medium text-slate-900">${p.name}</td>
+            <td class="px-5 py-2.5 text-right tabular-nums text-slate-600">${fmtNum(p.qty)}</td>
+            <td class="px-5 py-2.5 text-right tabular-nums text-slate-800">${fmtUSDExact(p.revenue)}</td>
+            <td class="px-5 py-2.5 text-right tabular-nums text-emerald-700 font-medium">${fmtUSDExact(p.profit)}</td>
+            <td class="px-5 py-2.5 text-right">${marginBadgeHTML(p.margin)}</td>
+          </tr>
+        `,
+            )
+            .join('');
+        }
+
+        function renderCustomerCharts(d) {
+          const top10 = d.customers.slice(0, 10).reverse();
+          const cBar = getChart('chart-customers-top10');
+          if (cBar) {
+            cBar.setOption(
+              {
+                tooltip: {
+                  trigger: 'axis',
+                  axisPointer: { type: 'shadow' },
+                  backgroundColor: '#0F172A',
+                  textStyle: { color: '#fff', fontSize: 12 },
+                  formatter: (p) =>
+                    `${p[0].name}<br/><b>${fmtUSDExact(p[0].value)}</b>`,
+                },
+                grid: { left: 165, right: 20, top: 10, bottom: 25 },
+                xAxis: {
+                  type: 'value',
+                  axisLabel: {
+                    color: '#64748B',
+                    fontSize: 10,
+                    formatter: (v) => fmtCompactUSD(v),
+                  },
+                  splitLine: { lineStyle: { color: '#F1F5F9' } },
+                },
+                yAxis: {
+                  type: 'category',
+                  data: top10.map((c) =>
+                    c.name.length > 24 ? c.name.slice(0, 24) + '…' : c.name,
+                  ),
+                  axisLabel: { color: '#334155', fontSize: 11 },
+                },
+                series: [
+                  {
+                    type: 'bar',
+                    data: top10.map((c) => +c.revenue.toFixed(2)),
+                    itemStyle: { color: '#4F46E5', borderRadius: [0, 4, 4, 0] },
+                    barMaxWidth: 20,
+                  },
+                ],
+              },
+              true,
+            );
+          }
+
+          const pareto = getChart('chart-customers-pareto');
+          if (pareto) {
+            const list = d.customers.slice(0, 10);
+            let cum = 0;
+            const cumPct = list.map((c) => {
+              cum += c.share;
+              return +cum.toFixed(2);
+            });
+            pareto.setOption(
+              {
+                tooltip: {
+                  trigger: 'axis',
+                  backgroundColor: '#0F172A',
+                  textStyle: { color: '#fff', fontSize: 12 },
+                },
+                legend: {
+                  bottom: 0,
+                  textStyle: { color: '#475569', fontSize: 11 },
+                },
+                grid: { left: 60, right: 50, top: 20, bottom: 55 },
+                xAxis: {
+                  type: 'category',
+                  data: list.map((c) => c.name.split(' ')[0]),
+                  axisLabel: { color: '#64748B', fontSize: 10, rotate: 20 },
+                },
+                yAxis: [
+                  {
+                    type: 'value',
+                    axisLabel: {
+                      color: '#64748B',
+                      fontSize: 10,
+                      formatter: (v) => fmtCompactUSD(v),
+                    },
+                    splitLine: { lineStyle: { color: '#F1F5F9' } },
+                  },
+                  {
+                    type: 'value',
+                    min: 0,
+                    max: 35,
+                    axisLabel: {
+                      color: '#64748B',
+                      fontSize: 10,
+                      formatter: '{value}%',
+                    },
+                    splitLine: { show: false },
+                  },
+                ],
+                series: [
+                  {
+                    name: 'Revenue',
+                    type: 'bar',
+                    data: list.map((c) => +c.revenue.toFixed(0)),
+                    itemStyle: { color: '#0D9488', borderRadius: [4, 4, 0, 0] },
+                  },
+                  {
+                    name: 'Cumulative % Share',
+                    type: 'line',
+                    yAxisIndex: 1,
+                    data: cumPct,
+                    smooth: true,
+                    itemStyle: { color: '#D97706' },
+                    lineStyle: { width: 2.5 },
+                  },
+                ],
+              },
+              true,
+            );
+          }
+
+          renderCustomerTable(d);
+        }
+
+        function renderCustomerTable(d) {
+          const q = (
+            document.getElementById('search-customer-table').value || ''
+          ).toLowerCase();
+          const { key, dir } = state.custSort;
+          const rows = d.customers
+            .filter(
+              (c) =>
+                c.name.toLowerCase().includes(q) ||
+                (c.country || '').toLowerCase().includes(q),
+            )
+            .sort((a, b) => {
+              const mult = dir === 'asc' ? 1 : -1;
+              if (key === 'name' || key === 'country')
+                return (a[key] || '').localeCompare(b[key] || '') * mult;
+              return (a[key] - b[key]) * mult;
+            });
+          document.getElementById('customer-tbody').innerHTML = rows
+            .map(
+              (c) => `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-5 py-2.5 font-medium text-slate-900">${c.name}</td>
+            <td class="px-5 py-2.5 text-slate-600">${c.country}</td>
+            <td class="px-5 py-2.5 text-right tabular-nums text-slate-900 font-medium">${fmtUSDExact(c.revenue)}</td>
+            <td class="px-5 py-2.5 text-right tabular-nums text-slate-600">${c.share.toFixed(2)}%</td>
+            <td class="px-5 py-2.5 text-right">${marginBadgeHTML(c.margin)}</td>
+          </tr>
+        `,
+            )
+            .join('');
+        }
+
+        function renderInsights(d) {
+          const top2Share = d.customers
+            .slice(0, 2)
+            .reduce((acc, c) => acc + c.share, 0);
+          const usa = d.countries.find((c) => c.name === 'USA') || {
+            share: 0,
+            revenue: 0,
+          };
+          const flagship = d.products[0] || {
+            name: '1992 Ferrari 360 Spider red',
+            revenue: 276839.98,
+            margin: 49.12,
+          };
+          const lowHighVol = d.products
+            .filter((p) => p.margin < 25)
+            .sort((a, b) => b.revenue - a.revenue)[0] || {
+            name: '1956 Porsche 356A Coupe',
+            revenue: 134240.71,
+            margin: 22.97,
+          };
+
+          const cards = [
+            {
+              tag: 'Concentration Risk',
+              tagClass: 'bg-amber-50 text-amber-700 border-amber-200',
+              title:
+                'Top 2 Customers Drive ' +
+                top2Share.toFixed(2) +
+                '% of Revenue',
+              happened:
+                'Euro+ Shopping Channel ($820.7K, 8.55%) and Mini Gifts Distributors Ltd. ($591.8K, 6.16%) significantly outpace the rest of the 98-customer base.',
+              indicates:
+                'Revenue relies heavily on two key wholesale accounts, while the remaining 96 customers each represent under 2% share.',
+              matters:
+                'Churn or order deferral from either flagship buyer would create an immediate revenue shock.',
+              action:
+                'Establish executive QBRs, multi-year volume incentives, and diversify mid-tier accounts across Europe and APAC.',
+            },
+            {
+              tag: 'Margin Erosion',
+              tagClass: 'bg-rose-50 text-rose-700 border-rose-200',
+              title: `High-Volume, Low-Margin Products (${lowHighVol.name})`,
+              happened: `${lowHighVol.name} generated ${fmtCompactUSD(lowHighVol.revenue)} in revenue at only ${lowHighVol.margin.toFixed(2)}% margin; 1940s Ford truck ($114.2K) sits at 21.27%.`,
+              indicates:
+                'Unit costs are consuming nearly 77–79% of selling price, far below the 39.84% portfolio average.',
+              matters:
+                'These SKUs tie up working capital and warehouse capacity while delivering minimal gross profit.',
+              action:
+                'Audit buyPrice vs. MSRP spread, test a 5–8% price increase, or renegotiate supplier terms.',
+            },
+            {
+              tag: 'Growth Driver',
+              tagClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+              title: `Flagship Star: ${flagship.name}`,
+              happened: `${flagship.name} leads the portfolio at ${fmtCompactUSD(flagship.revenue)} revenue with a strong ${flagship.margin.toFixed(2)}% margin.`,
+              indicates:
+                'High-demand collector sports cars maintain strong pricing power and healthy unit economics.',
+              matters:
+                'Prioritizing inventory availability for top-tier SKUs protects overall portfolio margin.',
+              action:
+                'Prevent stockouts during Q4 peak (Oct–Nov) and bundle flagship models with mid-margin accessories.',
+            },
+            {
+              tag: 'Geographic Exposure',
+              tagClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+              title: `USA Accounts for ${usa.share.toFixed(2)}% of Total Sales`,
+              happened: `The USA market contributes ${fmtCompactUSD(usa.revenue)}, ahead of Spain (11.45%) and France (10.49%).`,
+              indicates:
+                'Strong North American commercial execution via NYC, Boston, and San Francisco offices.',
+              matters:
+                'Macroeconomic or tariff shifts in the US disproportionately affect top-line earnings.',
+              action:
+                'Scale sales enablement in high-potential markets like Australia (5.86%), New Zealand (4.96%), and Japan.',
+            },
+            {
+              tag: 'Operations Alert',
+              tagClass: 'bg-slate-100 text-slate-700 border-slate-300',
+              title: `${d.totals.unshippedOrders} Unshipped Orders Require Fulfillment Tracking`,
+              happened: `${d.totals.unshippedOrders} orders (141 line items in the full dataset) currently carry a null shippedDate.`,
+              indicates:
+                'A backlog of open/in-process orders concentrated toward the latest reporting period.',
+              matters:
+                'Delayed shipments risk SLA breaches, customer dissatisfaction, and revenue recognition slippage.',
+              action:
+                'Review warehouse bottlenecks for pending orders and establish automated aging alerts beyond 5 days.',
+            },
+          ];
+
+          document.getElementById('insights-grid').innerHTML = cards
+            .map(
+              (c) => `
+          <article class="bi-card p-5 flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${c.tagClass}">${c.tag}</span>
+            </div>
+            <h3 class="text-base font-bold text-slate-900">${c.title}</h3>
+            <dl class="space-y-2 text-xs text-slate-600 leading-relaxed">
+              <div><dt class="font-semibold text-slate-800 inline">1. What happened: </dt><dd class="inline">${c.happened}</dd></div>
+              <div><dt class="font-semibold text-slate-800 inline">2. What it indicates: </dt><dd class="inline">${c.indicates}</dd></div>
+              <div><dt class="font-semibold text-slate-800 inline">3. Why it matters: </dt><dd class="inline">${c.matters}</dd></div>
+              <div class="pt-2 mt-2 border-t border-slate-100"><dt class="font-semibold text-indigo-700 inline">4. Recommended action: </dt><dd class="inline text-slate-800 font-medium">${c.action}</dd></div>
+            </dl>
+          </article>
+        `,
+            )
+            .join('');
+        }
+
+        // ---------- 6. MASTER RENDER & FILTER LOGIC ----------
+        function updateActiveFilterPills() {
+          const pills = [];
+          const f = state.filters;
+          if (f.yearPreset !== 'ALL') pills.push(`Period: ${f.yearPreset}`);
+          if (f.startDate) pills.push(`From: ${f.startDate}`);
+          if (f.endDate) pills.push(`To: ${f.endDate}`);
+          if (f.office !== 'ALL') pills.push(`Office: ${f.office}`);
+          if (f.country !== 'ALL') pills.push(`Country: ${f.country}`);
+          if (f.customer !== 'ALL') pills.push(`Customer: ${f.customer}`);
+
+          const bar = document.getElementById('active-filters-bar');
+          const container = document.getElementById('active-filter-pills');
+          if (pills.length) {
+            bar.classList.remove('hidden');
+            container.innerHTML = pills
+              .map(
+                (p) =>
+                  `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-200">${p}</span>`,
+              )
+              .join('');
+          } else {
+            bar.classList.add('hidden');
+            container.innerHTML = '';
+          }
+        }
+
+        function applyFiltersAndRender() {
+          if (state.mode === 'LIVE') {
+            const f = state.filters;
+            state.filteredRows = state.rawRows.filter((r) => {
+              if (
+                f.yearPreset !== 'ALL' &&
+                !(r.orderDate || '').startsWith(f.yearPreset)
+              )
+                return false;
+              if (f.startDate && r.orderDate < f.startDate) return false;
+              if (f.endDate && r.orderDate > f.endDate) return false;
+              if (f.office !== 'ALL' && r.officeCity !== f.office) return false;
+              if (f.country !== 'ALL' && r.customerCountry !== f.country)
+                return false;
+              if (f.customer !== 'ALL' && r.customerName !== f.customer)
+                return false;
+              return true;
+            });
+          }
+          updateActiveFilterPills();
+          const d = getComputedDataset();
+          renderKPIs(d);
+          renderOverviewCharts(d);
+          renderSalesCharts(d);
+          renderProfitCharts(d);
+          renderProductCharts(d);
+          renderCustomerCharts(d);
+          renderInsights(d);
+        }
+
+        function populateDropdowns() {
+          const officeSel = document.getElementById('filter-office');
+          const countrySel = document.getElementById('filter-country');
+          const custSel = document.getElementById('filter-customer');
+
+          const offices =
+            state.mode === 'LIVE'
+              ? Array.from(
+                  new Set(
+                    state.rawRows.map((r) => r.officeCity).filter(Boolean),
+                  ),
+                ).sort()
+              : SUMMARY_DATA.offices.map((o) => o.name).sort();
+          const countries =
+            state.mode === 'LIVE'
+              ? Array.from(
+                  new Set(
+                    state.rawRows.map((r) => r.customerCountry).filter(Boolean),
+                  ),
+                ).sort()
+              : SUMMARY_DATA.countries.map((c) => c.name).sort();
+          const customers =
+            state.mode === 'LIVE'
+              ? Array.from(
+                  new Set(
+                    state.rawRows.map((r) => r.customerName).filter(Boolean),
+                  ),
+                ).sort()
+              : SUMMARY_DATA.customers.map((c) => c.name).sort();
+
+          officeSel.innerHTML =
+            `<option value="ALL">All Offices (${offices.length})</option>` +
+            offices.map((o) => `<option value="${o}">${o}</option>`).join('');
+          countrySel.innerHTML =
+            `<option value="ALL">All Countries (${countries.length})</option>` +
+            countries.map((c) => `<option value="${c}">${c}</option>`).join('');
+          custSel.innerHTML =
+            `<option value="ALL">All Customers (${customers.length})</option>` +
+            customers.map((c) => `<option value="${c}">${c}</option>`).join('');
+        }
+
+        // ---------- 7. CSV UPLOAD VIA PAPAPARSE ----------
+        function handleCSVFile(file) {
+          if (!file) return;
+          Papa.parse(file, {
+            header: true,
+            skipEmptyLines: true,
+            complete: (res) => {
+              try {
+                const parsed = res.data
+                  .map((row) => {
+                    const qty = parseFloat(row.quantityOrdered) || 0;
+                    const price = parseFloat(row.priceEach) || 0;
+                    const buy = parseFloat(row.buyPrice) || 0;
+                    const rev =
+                      row.Revenue !== undefined && row.Revenue !== ''
+                        ? parseFloat(row.Revenue)
+                        : qty * price;
+                    const cost =
+                      row.Cost !== undefined && row.Cost !== ''
+                        ? parseFloat(row.Cost)
+                        : qty * buy;
+                    const prof =
+                      row.Profit !== undefined && row.Profit !== ''
+                        ? parseFloat(row.Profit)
+                        : rev - cost;
+                    return {
+                      productCode: row.productCode || '',
+                      productName: row.productName || '',
+                      buyPrice: buy,
+                      MSRP: parseFloat(row.MSRP) || 0,
+                      quantityInStock: parseFloat(row.quantityInStock) || 0,
+                      orderNumber: row.orderNumber || '',
+                      orderDate: (row.orderDate || '').slice(0, 10),
+                      requiredDate: (row.requiredDate || '').slice(0, 10),
+                      shippedDate: (row.shippedDate || '').slice(0, 10),
+                      quantityOrdered: qty,
+                      priceEach: price,
+                      Revenue: rev,
+                      Cost: cost,
+                      Profit: prof,
+                      customerNumber: row.customerNumber || '',
+                      customerName: row.customerName || '',
+                      customerCity: row.customerCity || '',
+                      customerCountry: row.customerCountry || '',
+                      employeeNumber: row.employeeNumber || '',
+                      jobTitle: row.jobTitle || '',
+                      officeCountry: row.officeCountry || '',
+                      officeCity: row.officeCity || '',
+                    };
+                  })
+                  .filter((r) => r.orderNumber || r.productName);
+
+                if (!parsed.length) {
+                  showToast(
+                    'CSV appears empty or missing expected columns.',
+                    true,
+                  );
+                  return;
+                }
+
+                state.mode = 'LIVE';
+                state.rawRows = parsed;
+                state.filteredRows = parsed;
+
+                const dates = parsed
+                  .map((r) => r.orderDate)
+                  .filter(Boolean)
+                  .sort();
+                const orderCount = new Set(parsed.map((r) => r.orderNumber))
+                  .size;
+                document.getElementById('data-status-pill').innerHTML =
+                  `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Live CSV: ${fmtNum(parsed.length)} rows loaded`;
+                document.getElementById('data-status-pill').className =
+                  'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+                document.getElementById('header-date-range').textContent =
+                  `${dates[0] || ''} to ${dates[dates.length - 1] || ''}`;
+                document.getElementById('header-row-count').textContent =
+                  `${fmtNum(parsed.length)} line items · ${fmtNum(orderCount)} orders`;
+                document.getElementById('footer-mode-note').textContent =
+                  `Live CSV mode active (${fmtNum(parsed.length)} rows dynamically computed in-browser).`;
+
+                populateDropdowns();
+                applyFiltersAndRender();
+                showToast(
+                  `Loaded ${fmtNum(parsed.length)} rows from ${file.name}`,
+                );
+              } catch (err) {
+                console.error(err);
+                showToast('Failed to parse CSV file.', true);
+              }
+            },
+            error: () => showToast('Error reading CSV file.', true),
+          });
+        }
+
+        // ---------- 8. EVENT LISTENERS ----------
+        function bindEvents() {
+          // Tab switching
+          document.querySelectorAll('.nav-tab').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const tab = btn.dataset.tab;
+              document
+                .querySelectorAll('.nav-tab')
+                .forEach((b) => b.classList.remove('active'));
+              btn.classList.add('active');
+              document
+                .querySelectorAll('.view-section')
+                .forEach((s) => s.classList.remove('active'));
+              document.getElementById('view-' + tab).classList.add('active');
+              // Resize charts inside newly visible tab
+              setTimeout(
+                () =>
+                  Object.values(state.charts).forEach((c) => c && c.resize()),
+                60,
+              );
+            });
+          });
+
+          // Year presets
+          document.querySelectorAll('.preset-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              document.querySelectorAll('.preset-btn').forEach((b) => {
+                b.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+                b.classList.add('text-slate-600');
+              });
+              btn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+              btn.classList.remove('text-slate-600');
+              state.filters.yearPreset = btn.dataset.year;
+              applyFiltersAndRender();
+            });
+          });
+
+          // Dropdown & date filters
+          [
+            'filter-start-date',
+            'filter-end-date',
+            'filter-office',
+            'filter-country',
+            'filter-customer',
+          ].forEach((id) => {
+            document.getElementById(id).addEventListener('change', (e) => {
+              if (id === 'filter-start-date')
+                state.filters.startDate = e.target.value;
+              if (id === 'filter-end-date')
+                state.filters.endDate = e.target.value;
+              if (id === 'filter-office') state.filters.office = e.target.value;
+              if (id === 'filter-country')
+                state.filters.country = e.target.value;
+              if (id === 'filter-customer')
+                state.filters.customer = e.target.value;
+              applyFiltersAndRender();
+            });
+          });
+
+          // Reset filters
+          document
+            .getElementById('btn-reset-filters')
+            .addEventListener('click', () => {
+              state.filters = {
+                yearPreset: 'ALL',
+                startDate: '',
+                endDate: '',
+                office: 'ALL',
+                country: 'ALL',
+                customer: 'ALL',
+              };
+              document.getElementById('filter-start-date').value = '';
+              document.getElementById('filter-end-date').value = '';
+              document.getElementById('filter-office').value = 'ALL';
+              document.getElementById('filter-country').value = 'ALL';
+              document.getElementById('filter-customer').value = 'ALL';
+              document.querySelectorAll('.preset-btn').forEach((b, i) => {
+                b.classList.toggle('bg-white', i === 0);
+                b.classList.toggle('text-slate-900', i === 0);
+                b.classList.toggle('shadow-sm', i === 0);
+                b.classList.toggle('text-slate-600', i !== 0);
+              });
+              applyFiltersAndRender();
+              showToast('All filters reset');
+            });
+
+          // Combo chart toggle
+          document
+            .getElementById('combo-mode-year')
+            .addEventListener('click', () => {
+              state.comboMode = 'year';
+              document.getElementById('combo-mode-year').className =
+                'px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm';
+              document.getElementById('combo-mode-month').className =
+                'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900';
+              renderOverviewCharts(getComputedDataset());
+            });
+          document
+            .getElementById('combo-mode-month')
+            .addEventListener('click', () => {
+              state.comboMode = 'month';
+              document.getElementById('combo-mode-month').className =
+                'px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm';
+              document.getElementById('combo-mode-year').className =
+                'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900';
+              renderOverviewCharts(getComputedDataset());
+            });
+
+          // Product Top 10 toggle
+          document
+            .getElementById('prod-toggle-rev')
+            .addEventListener('click', () => {
+              state.prodToggle = 'revenue';
+              document.getElementById('prod-toggle-rev').className =
+                'px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm';
+              document.getElementById('prod-toggle-prof').className =
+                'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900';
+              renderProductCharts(getComputedDataset());
+            });
+          document
+            .getElementById('prod-toggle-prof')
+            .addEventListener('click', () => {
+              state.prodToggle = 'profit';
+              document.getElementById('prod-toggle-prof').className =
+                'px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm';
+              document.getElementById('prod-toggle-rev').className =
+                'px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900';
+              renderProductCharts(getComputedDataset());
+            });
+
+          // Table search & sorting
+          document
+            .getElementById('search-product-table')
+            .addEventListener('input', () =>
+              renderProductTable(getComputedDataset()),
+            );
+          document
+            .getElementById('search-customer-table')
+            .addEventListener('input', () =>
+              renderCustomerTable(getComputedDataset()),
+            );
+
+          document.querySelectorAll('.prod-sort').forEach((th) => {
+            th.addEventListener('click', () => {
+              const k = th.dataset.sort;
+              state.prodSort.dir =
+                state.prodSort.key === k && state.prodSort.dir === 'desc'
+                  ? 'asc'
+                  : 'desc';
+              state.prodSort.key = k;
+              renderProductTable(getComputedDataset());
+            });
+          });
+          document.querySelectorAll('.cust-sort').forEach((th) => {
+            th.addEventListener('click', () => {
+              const k = th.dataset.sort;
+              state.custSort.dir =
+                state.custSort.key === k && state.custSort.dir === 'desc'
+                  ? 'asc'
+                  : 'desc';
+              state.custSort.key = k;
+              renderCustomerTable(getComputedDataset());
+            });
+          });
+
+          // File input upload
+          document
+            .getElementById('csv-file-input')
+            .addEventListener('change', (e) => {
+              if (e.target.files && e.target.files[0])
+                handleCSVFile(e.target.files[0]);
+            });
+
+          // Drag & drop CSV anywhere
+          const overlay = document.getElementById('drop-overlay');
+          let dragCounter = 0;
+          window.addEventListener('dragenter', (e) => {
+            e.preventDefault();
+            dragCounter++;
+            overlay.classList.add('active');
+          });
+          window.addEventListener('dragover', (e) => e.preventDefault());
+          window.addEventListener('dragleave', () => {
+            dragCounter--;
+            if (dragCounter <= 0) overlay.classList.remove('active');
+          });
+          window.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dragCounter = 0;
+            overlay.classList.remove('active');
+            if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+              handleCSVFile(e.dataTransfer.files[0]);
+            }
+          });
+
+          // Responsive chart resize
+          window.addEventListener('resize', () => {
+            Object.values(state.charts).forEach((c) => c && c.resize());
+          });
+        }
+
+        // ---------- 9. BOOTSTRAP ----------
+        window.addEventListener('DOMContentLoaded', () => {
+          populateDropdowns();
+          bindEvents();
+          applyFiltersAndRender();
+        });
+      })();
+    </script>
+  </body>
+</html>
